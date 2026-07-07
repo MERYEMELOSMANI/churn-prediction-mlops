@@ -1,0 +1,131 @@
+schema: '2.0'
+stages:
+  prepare:
+    cmd: python -m churn.data.prepare
+    deps:
+    - path: data/raw/Telco-Customer-Churn.csv
+      hash: md5
+      md5: 3b0bfab28a8101b4e4fdd08025a5c235
+      size: 970457
+    - path: src/churn/data/prepare.py
+      hash: md5
+      md5: 280febf16f687d1f93cabc47670fa7d4
+      size: 971
+    params:
+      params.yaml:
+        prepare.drop_columns:
+        - customerID
+    outs:
+    - path: data/interim/cleaned.csv
+      hash: md5
+      md5: 9038619b7274f411478b04eb64db9a29
+      size: 892559
+  featurize_split:
+    cmd: python -m churn.data.split
+    deps:
+    - path: data/interim/cleaned.csv
+      hash: md5
+      md5: 9038619b7274f411478b04eb64db9a29
+      size: 892559
+    - path: src/churn/data/split.py
+      hash: md5
+      md5: 347c2f74de6c0c90e0eb56dc2b61f367
+      size: 1604
+    - path: src/churn/features/preprocessing.py
+      hash: md5
+      md5: 0d3dd57abd560a7c84fbb2afb5e4b6dc
+      size: 1039
+    params:
+      params.yaml:
+        split.random_state: 42
+        split.target_column: Churn
+        split.test_size: 0.2
+    outs:
+    - path: data/processed/reference_stats.json
+      hash: md5
+      md5: 5ccdc4cf4f9a08a5b05b23cbcd9522cb
+      size: 51598
+    - path: data/processed/test.csv
+      hash: md5
+      md5: 6d6851b7e3be9d94837cc17032db3c5f
+      size: 178939
+    - path: data/processed/train.csv
+      hash: md5
+      md5: 9e05cc70cab5a1d95e6ecbfd5578cd63
+      size: 713870
+  train:
+    cmd: python -m churn.models.train
+    deps:
+    - path: data/processed/train.csv
+      hash: md5
+      md5: 9e05cc70cab5a1d95e6ecbfd5578cd63
+      size: 713870
+    - path: src/churn/features/preprocessing.py
+      hash: md5
+      md5: 0d3dd57abd560a7c84fbb2afb5e4b6dc
+      size: 1039
+    - path: src/churn/models/train.py
+      hash: md5
+      md5: ae34e22c03310ce6a2a56112c6bfd0c9
+      size: 3179
+    params:
+      params.yaml:
+        mlflow.experiment_name: telco-churn
+        train.class_weight: balanced
+        train.logreg:
+          C: 1.0
+          max_iter: 1000
+        train.model_type: random_forest
+        train.random_forest:
+          n_estimators: 300
+          max_depth: 10
+          min_samples_leaf: 5
+        train.random_state: 42
+    outs:
+    - path: models/model.pkl
+      hash: md5
+      md5: 364374a35393e1484c25544590681101
+      size: 11956297
+    - path: models/preprocessor.pkl
+      hash: md5
+      md5: a81f9c4056afa6cf33e4dc68f3ea9f14
+      size: 6576
+  evaluate:
+    cmd: python -m churn.models.evaluate
+    deps:
+    - path: data/processed/test.csv
+      hash: md5
+      md5: 6d6851b7e3be9d94837cc17032db3c5f
+      size: 178939
+    - path: models/model.pkl
+      hash: md5
+      md5: 364374a35393e1484c25544590681101
+      size: 11956297
+    - path: models/preprocessor.pkl
+      hash: md5
+      md5: a81f9c4056afa6cf33e4dc68f3ea9f14
+      size: 6576
+    - path: src/churn/models/evaluate.py
+      hash: md5
+      md5: 629cf7ac4e133b438d736fc40cf9b062
+      size: 4058
+    params:
+      params.yaml:
+        evaluate.decision_threshold: 0.5
+    outs:
+    - path: reports/confusion_matrix.png
+      hash: md5
+      md5: 13c30055213d196981315cb1aab8640f
+      size: 16487
+    - path: reports/dashboard_data.json
+      hash: md5
+      md5: 172f8e4edadce40b708e51abfc749726
+      size: 2460
+    - path: reports/metrics.json
+      hash: md5
+      md5: bf1217839d12bdc53c0cab231f0fc23a
+      size: 400
+    - path: reports/roc_curve.png
+      hash: md5
+      md5: d9bf0a7302e7fd07ff6f09f1747026de
+      size: 22947

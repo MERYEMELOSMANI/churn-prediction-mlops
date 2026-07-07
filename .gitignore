@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Virtual environment
+.venv/
+
+# Environment variables / secrets
+.env
+
+# DVC-tracked data & model artifacts (content lives in DVC cache / remote, not git)
+/data/raw/*
+!/data/raw/.gitkeep
+/data/interim/*
+!/data/interim/.gitkeep
+/data/processed/*
+!/data/processed/.gitkeep
+/models/*
+!/models/.gitkeep
+
+# MLflow local tracking
+mlruns/
+mlflow.db
+mlflow-data/
+
+# Reports generated at runtime
+/reports/metrics.json
+/reports/dashboard_data.json
+/reports/*.png
+/reports/predictions_log.csv
+/reports/drift/*
+!/reports/drift/.gitkeep
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db

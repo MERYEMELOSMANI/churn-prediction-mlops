@@ -1,0 +1,63 @@
+stages:
+  prepare:
+    cmd: python -m churn.data.prepare
+    deps:
+      - src/churn/data/prepare.py
+      - data/raw/Telco-Customer-Churn.csv
+    params:
+      - prepare.drop_columns
+    outs:
+      - data/interim/cleaned.csv
+
+  featurize_split:
+    cmd: python -m churn.data.split
+    deps:
+      - src/churn/data/split.py
+      - src/churn/features/preprocessing.py
+      - data/interim/cleaned.csv
+    params:
+      - split.test_size
+      - split.random_state
+      - split.target_column
+    outs:
+      - data/processed/train.csv
+      - data/processed/test.csv
+      - data/processed/reference_stats.json
+
+  train:
+    cmd: python -m churn.models.train
+    deps:
+      - src/churn/models/train.py
+      - src/churn/features/preprocessing.py
+      - data/processed/train.csv
+    params:
+      - train.model_type
+      - train.random_state
+      - train.class_weight
+      - train.logreg
+      - train.random_forest
+      - mlflow.experiment_name
+    outs:
+      - models/model.pkl
+      - models/preprocessor.pkl
+
+  evaluate:
+    cmd: python -m churn.models.evaluate
+    deps:
+      - src/churn/models/evaluate.py
+      - data/processed/test.csv
+      - models/model.pkl
+      - models/preprocessor.pkl
+    params:
+      - evaluate.decision_threshold
+    metrics:
+      - reports/metrics.json:
+          cache: false
+    plots:
+      - reports/confusion_matrix.png:
+          cache: false
+      - reports/roc_curve.png:
+          cache: false
+    outs:
+      - reports/dashboard_data.json:
+          cache: false

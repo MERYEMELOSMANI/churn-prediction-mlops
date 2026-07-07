@@ -1,0 +1,566 @@
+<title>Telco Churn — Model &amp; Monitoring Dashboard</title>
+<style>
+  .viz-root {
+    --surface-1:      #fcfcfb;
+    --page-plane:     #f9f9f7;
+    --text-primary:   #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted:     #898781;
+    --gridline:       #e1e0d9;
+    --baseline:       #c3c2b7;
+    --border:         rgba(11,11,11,0.10);
+    --series-1:       #2a78d6;
+    --seq-100: #cde2fb; --seq-250: #86b6ef; --seq-450: #2a78d6; --seq-650: #104281;
+    --good:     #0ca30c;
+    --warning:  #fab219;
+    --critical: #d03b3b;
+  }
+  @media (prefers-color-scheme: dark) {
+    .viz-root {
+      --surface-1:      #1a1a19;
+      --page-plane:     #0d0d0d;
+      --text-primary:   #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted:     #898781;
+      --gridline:       #2c2c2a;
+      --baseline:       #383835;
+      --border:         rgba(255,255,255,0.10);
+      --series-1:       #3987e5;
+      --seq-100: #184f95; --seq-250: #1c5cab; --seq-450: #3987e5; --seq-650: #9ec5f4;
+      --good:     #0ca30c;
+      --warning:  #fab219;
+      --critical: #d03b3b;
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    --surface-1: #1a1a19; --page-plane: #0d0d0d; --text-primary: #ffffff; --text-secondary: #c3c2b7;
+    --text-muted: #898781; --gridline: #2c2c2a; --baseline: #383835; --border: rgba(255,255,255,0.10);
+    --series-1: #3987e5; --seq-100: #184f95; --seq-250: #1c5cab; --seq-450: #3987e5; --seq-650: #9ec5f4;
+  }
+  :root[data-theme="light"] .viz-root {
+    --surface-1: #fcfcfb; --page-plane: #f9f9f7; --text-primary: #0b0b0b; --text-secondary: #52514e;
+    --text-muted: #898781; --gridline: #e1e0d9; --baseline: #c3c2b7; --border: rgba(11,11,11,0.10);
+    --series-1: #2a78d6; --seq-100: #cde2fb; --seq-250: #86b6ef; --seq-450: #2a78d6; --seq-650: #104281;
+  }
+
+  .viz-root {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--page-plane); color: var(--text-primary);
+    max-width: 980px; margin: 0 auto; padding: 28px 20px 60px; line-height: 1.45;
+  }
+  .viz-root * { box-sizing: border-box; }
+
+  .header h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+  .header p { color: var(--text-secondary); margin: 0 0 24px; font-size: 14px; max-width: 680px; }
+
+  .stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .stat-tile { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .stat-tile .label { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+  .stat-tile .value { font-size: 26px; font-weight: 600; }
+
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; margin-bottom: 18px; }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 4px; flex-wrap: wrap; }
+  .card-head h2 { font-size: 15px; font-weight: 600; margin: 0; }
+  .card-caption { font-size: 12px; color: var(--text-muted); margin: 2px 0 14px; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 720px) { .two-col { grid-template-columns: 1fr; } .stat-row { grid-template-columns: 1fr 1fr; } }
+
+  .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .segmented button {
+    font-size: 12px; font-weight: 500; color: var(--text-secondary); background: transparent;
+    border: none; padding: 6px 12px; cursor: pointer;
+  }
+  .segmented button[aria-pressed="true"] { background: var(--series-1); color: #fff; }
+
+  .cm-grid { display: grid; grid-template-columns: auto repeat(2, 1fr); gap: 4px; max-width: 340px; margin: 8px 0; }
+  .cm-cell { border-radius: 6px; padding: 14px 8px; text-align: center; }
+  .cm-cell .n { font-size: 20px; font-weight: 600; }
+  .cm-cell .lbl { font-size: 10.5px; margin-top: 2px; }
+  .cm-axis-label { font-size: 10.5px; color: var(--text-muted); display: flex; align-items: center; justify-content: center; text-align: center; padding: 4px; }
+  .cm-corner { }
+
+  .roc-svg { width: 100%; height: auto; display: block; }
+  .roc-line { fill: none; stroke: var(--series-1); stroke-width: 2px; }
+  .roc-ref { fill: none; stroke: var(--text-muted); stroke-width: 1.5px; stroke-dasharray: 4 4; opacity: 0.6; }
+  .roc-axis-tick { font-size: 10px; fill: var(--text-muted); }
+  .roc-marker { fill: var(--series-1); stroke: var(--surface-1); stroke-width: 2px; }
+
+  .meter-track { height: 14px; border-radius: 7px; background: var(--seq-100); overflow: hidden; }
+  .meter-fill { height: 100%; border-radius: 7px; transition: width 0.25s ease, background 0.25s ease; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px; }
+  .badge .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .badge.good { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+  .badge.critical { color: var(--critical); background: color-mix(in srgb, var(--critical) 14%, transparent); }
+
+  .drift-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .drift-table th, .drift-table td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--gridline); font-variant-numeric: tabular-nums; }
+  .drift-table th { color: var(--text-muted); font-weight: 500; }
+  .drift-table td:first-child, .drift-table th:first-child { font-variant-numeric: normal; }
+  .table-scroll { overflow-x: auto; max-height: 380px; overflow-y: auto; }
+  .flag-yes { color: var(--critical); font-weight: 600; }
+  .flag-no { color: var(--text-muted); }
+
+  form.predict-form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; margin-top: 8px; }
+  @media (max-width: 720px) { form.predict-form { grid-template-columns: 1fr 1fr; } }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 11px; color: var(--text-secondary); }
+  .field select, .field input {
+    font: inherit; font-size: 13px; padding: 6px 8px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--page-plane); color: var(--text-primary);
+  }
+  .form-actions { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; margin-top: 4px; flex-wrap: wrap; }
+  .btn { font-size: 13px; font-weight: 600; padding: 8px 16px; border-radius: 8px; border: none; cursor: pointer; }
+  .btn-primary { background: var(--series-1); color: #fff; }
+  .btn-ghost { background: transparent; color: var(--text-secondary); border: 1px solid var(--border); }
+  .btn:disabled { opacity: 0.5; cursor: default; }
+
+  .predict-result { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--gridline); display: none; }
+  .predict-result.visible { display: block; }
+  .predict-result .prob-row { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+  .predict-result .prob-value { font-size: 26px; font-weight: 600; min-width: 64px; }
+  .predict-error { display: none; margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, var(--critical) 12%, transparent); color: var(--critical); font-size: 12.5px; }
+  .predict-error.visible { display: block; }
+  .predict-error code { background: rgba(0,0,0,0.12); padding: 1px 5px; border-radius: 4px; }
+
+  footer.note { font-size: 11.5px; color: var(--text-muted); margin-top: 8px; }
+  footer.note p { margin: 0 0 6px; }
+
+  .load-status {
+    background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; margin-bottom: 20px; font-size: 13px; color: var(--text-secondary);
+  }
+  .load-status.error { color: var(--critical); border-color: var(--critical); }
+  .load-status code { background: rgba(127,127,127,0.14); padding: 1px 5px; border-radius: 4px; }
+  .load-status pre { background: rgba(127,127,127,0.10); padding: 8px 10px; border-radius: 6px; overflow-x: auto; margin: 8px 0 0; }
+  #content { display: none; }
+</style>
+
+<div class="viz-root">
+  <div class="header">
+    <h1>Telco Churn — Model &amp; Monitoring Dashboard</h1>
+    <p>Evaluation results loaded live from <code>reports/</code>, plus a live form against the FastAPI serving
+      endpoint. From <code>PROJECT2</code> — churn prediction MLOps pipeline.</p>
+  </div>
+
+  <div class="load-status" id="loadStatus">Loading model &amp; drift reports from <code>reports/</code>&hellip;</div>
+
+  <div id="content">
+  <div class="stat-row">
+    <div class="stat-tile"><div class="label">ROC-AUC</div><div class="value" id="statRocAuc">—</div></div>
+    <div class="stat-tile"><div class="label">PR-AUC</div><div class="value" id="statPrAuc">—</div></div>
+    <div class="stat-tile"><div class="label">Recall @ tuned threshold</div><div class="value" id="statRecall">—</div></div>
+    <div class="stat-tile"><div class="label">Test set</div><div class="value" id="statTestSize">—</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>Model performance</h2>
+      <div class="segmented" id="thresholdToggle">
+        <button data-thr="default" aria-pressed="false" id="btnThrDefault">Default</button>
+        <button data-thr="tuned" aria-pressed="true" id="btnThrTuned">Tuned</button>
+      </div>
+    </div>
+    <div class="card-caption" id="modelCaption">RandomForest, class_weight=balanced</div>
+    <div class="two-col">
+      <div>
+        <div class="card-caption" style="margin-bottom:6px;">Confusion matrix</div>
+        <div class="cm-grid" id="cmGrid"></div>
+      </div>
+      <div>
+        <div class="card-caption" style="margin-bottom:6px;" id="rocCaption">ROC curve &middot; dot marks the tuned operating point</div>
+        <svg class="roc-svg" id="rocChart" viewBox="0 0 320 320" role="img" aria-label="ROC curve for the churn model."></svg>
+      </div>
+    </div>
+    <div class="card-caption" id="thresholdMetrics" style="margin-top:10px;"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>Drift monitoring</h2>
+      <div class="segmented" id="driftToggle">
+        <button data-drift="clean" aria-pressed="true">Clean baseline</button>
+        <button data-drift="drifted" aria-pressed="false">Simulated drift event</button>
+      </div>
+    </div>
+    <div class="card-caption" id="driftCaption"></div>
+    <div id="driftBadgeRow" style="margin-bottom: 12px;"></div>
+    <div class="table-scroll">
+      <table class="drift-table">
+        <thead><tr><th>Feature</th><th>Type</th><th>Statistic</th><th>Drifted</th></tr></thead>
+        <tbody id="driftTbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>Live prediction</h2></div>
+    <div class="card-caption">
+      Calls <code>POST http://127.0.0.1:8000/predict</code> on the FastAPI app. Start it first from
+      <code>PROJECT2</code>: <code>uvicorn churn.api.main:app --reload</code>.
+    </div>
+    <form class="predict-form" id="predictForm"></form>
+    <div class="form-actions">
+      <button type="button" class="btn btn-ghost" id="fillHighRisk">Fill high-risk example</button>
+      <button type="button" class="btn btn-ghost" id="fillLowRisk">Fill low-risk example</button>
+      <button type="submit" class="btn btn-primary" form="predictForm" id="predictBtn">Predict churn</button>
+    </div>
+    <div class="predict-error" id="predictError"></div>
+    <div class="predict-result" id="predictResult">
+      <div class="card-caption" style="margin:0;">Result</div>
+      <div class="prob-row">
+        <div class="prob-value" id="probValue">—</div>
+        <div style="flex:1;">
+          <div class="meter-track"><div class="meter-fill" id="meterFill" style="width:0%;"></div></div>
+        </div>
+        <span class="badge" id="predBadge"></span>
+      </div>
+      <div class="card-caption" id="modelSourceNote" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <footer class="note">
+    <p>Model &amp; drift data fetched live from <code>reports/dashboard_data.json</code> and
+      <code>reports/drift/drift_clean.json</code> / <code>drift_drifted.json</code>. Predictions call the API,
+      which loads <code>models/model.pkl</code> + <code>models/preprocessor.pkl</code> (local-fallback tier) or the
+      MLflow registry when configured.</p>
+  </footer>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var METRICS = null;
+  var ROC_POINTS = [];
+  var TUNED_OPERATING_POINT = [0, 0];
+  var DRIFT_REPORTS = { clean: null, drifted: null };
+
+  var SVGNS = "http://www.w3.org/2000/svg";
+  function el(tag, attrs) {
+    var n = document.createElementNS(SVGNS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  }
+  function pct(n) { return (n * 100).toFixed(1) + "%"; }
+
+  // ---- Confusion matrix ----
+  function renderConfusionMatrix(which) {
+    var m = METRICS[which];
+    var grid = document.getElementById("cmGrid");
+    grid.innerHTML = "";
+    var maxN = Math.max(m.tn, m.fp, m.fn, m.tp);
+    function fillFor(n) {
+      var t = n / maxN;
+      if (t > 0.66) return "var(--seq-650)";
+      if (t > 0.33) return "var(--seq-450)";
+      return "var(--seq-250)";
+    }
+    function inkFor(n) { return (n / maxN) > 0.33 ? "#ffffff" : "var(--text-primary)"; }
+    function cell(n, label) {
+      var d = document.createElement("div");
+      d.className = "cm-cell";
+      d.style.background = fillFor(n);
+      d.style.color = inkFor(n);
+      d.innerHTML = '<div class="n">' + n.toLocaleString("en-US") + '</div><div class="lbl">' + label + "</div>";
+      return d;
+    }
+    grid.appendChild(document.createElement("div"));
+    var predNo = document.createElement("div"); predNo.className = "cm-axis-label"; predNo.textContent = "Predicted: No";
+    var predYes = document.createElement("div"); predYes.className = "cm-axis-label"; predYes.textContent = "Predicted: Yes";
+    grid.appendChild(predNo); grid.appendChild(predYes);
+
+    var actNo = document.createElement("div"); actNo.className = "cm-axis-label"; actNo.textContent = "Actual: No";
+    grid.appendChild(actNo);
+    grid.appendChild(cell(m.tn, "True negative"));
+    grid.appendChild(cell(m.fp, "False positive"));
+
+    var actYes = document.createElement("div"); actYes.className = "cm-axis-label"; actYes.textContent = "Actual: Yes";
+    grid.appendChild(actYes);
+    grid.appendChild(cell(m.fn, "False negative"));
+    grid.appendChild(cell(m.tp, "True positive"));
+  }
+
+  function renderThresholdMetrics(which) {
+    var m = METRICS[which];
+    document.getElementById("thresholdMetrics").textContent =
+      "Threshold " + m.threshold.toFixed(2) + " — precision " + pct(m.precision) + ", recall " + pct(m.recall) + ", F1 " + m.f1.toFixed(3) + ".";
+  }
+
+  // ---- ROC curve ----
+  function renderRocChart() {
+    var svg = document.getElementById("rocChart");
+    svg.innerHTML = "";
+    var pad = 34, plot = 320 - pad - 10;
+    var x = function (v) { return pad + v * plot; };
+    var y = function (v) { return (320 - pad) - v * plot; };
+
+    // gridlines + ticks
+    [0, 0.25, 0.5, 0.75, 1.0].forEach(function (t) {
+      svg.appendChild(el("line", { x1: x(t), x2: x(t), y1: 10, y2: 320 - pad, stroke: "var(--gridline)", "stroke-width": 1 }));
+      svg.appendChild(el("line", { x1: pad, x2: 320 - 10, y1: y(t), y2: y(t), stroke: "var(--gridline)", "stroke-width": 1 }));
+      var xt = el("text", { x: x(t), y: 320 - pad + 14, "text-anchor": "middle", class: "roc-axis-tick" });
+      xt.textContent = t.toFixed(2); svg.appendChild(xt);
+      var yt = el("text", { x: pad - 6, y: y(t) + 3, "text-anchor": "end", class: "roc-axis-tick" });
+      yt.textContent = t.toFixed(2); svg.appendChild(yt);
+    });
+    svg.appendChild(el("line", { x1: pad, x2: pad, y1: 10, y2: 320 - pad, stroke: "var(--baseline)", "stroke-width": 1 }));
+    svg.appendChild(el("line", { x1: pad, x2: 320 - 10, y1: 320 - pad, y2: 320 - pad, stroke: "var(--baseline)", "stroke-width": 1 }));
+
+    var axisX = el("text", { x: (pad + 320 - 10) / 2, y: 320 - 4, "text-anchor": "middle", class: "roc-axis-tick" });
+    axisX.textContent = "False positive rate"; svg.appendChild(axisX);
+    var axisY = el("text", { x: 10, y: (10 + 320 - pad) / 2, "text-anchor": "middle", class: "roc-axis-tick", transform: "rotate(-90 10," + ((10 + 320 - pad) / 2) + ")" });
+    axisY.textContent = "True positive rate"; svg.appendChild(axisY);
+
+    // reference diagonal
+    svg.appendChild(el("line", { x1: x(0), y1: y(0), x2: x(1), y2: y(1), class: "roc-ref" }));
+
+    // ROC curve
+    var d = ROC_POINTS.map(function (p, i) { return (i === 0 ? "M" : "L") + " " + x(p[0]) + "," + y(p[1]); }).join(" ");
+    svg.appendChild(el("path", { d: d, class: "roc-line" }));
+
+    // operating point marker
+    var mx = x(TUNED_OPERATING_POINT[0]), my = y(TUNED_OPERATING_POINT[1]);
+    svg.appendChild(el("circle", { cx: mx, cy: my, r: 5, class: "roc-marker" }));
+    var lbl = el("text", { x: mx + 8, y: my - 8, class: "roc-axis-tick", fill: "var(--text-primary)" });
+    lbl.textContent = "tuned (" + METRICS.tuned.threshold.toFixed(2) + ")";
+    svg.appendChild(lbl);
+  }
+
+  // ---- Drift ----
+  function renderDrift(which) {
+    var r = DRIFT_REPORTS[which];
+    document.getElementById("driftCaption").textContent =
+      which === "clean"
+        ? "Drift check run against the unmodified held-out test set — the expected “nothing to see here” baseline."
+        : "Drift check run against a synthetically perturbed batch (pricing shift + fiber/streaming promo + payment-method change) via scripts/simulate_drift.py.";
+
+    var badgeRow = document.getElementById("driftBadgeRow");
+    badgeRow.innerHTML = "";
+    var badge = document.createElement("span");
+    badge.className = "badge " + (r.dataset_drift_detected ? "critical" : "good");
+    var dot = document.createElement("span"); dot.className = "dot";
+    dot.style.background = r.dataset_drift_detected ? "var(--critical)" : "var(--good)";
+    badge.appendChild(dot);
+    var text = document.createElement("span");
+    text.textContent = r.n_features_drifted + " / " + r.n_features_checked + " features drifted (" + pct(r.drifted_share) +
+      ") — dataset_drift_detected = " + r.dataset_drift_detected;
+    badge.appendChild(text);
+    badgeRow.appendChild(badge);
+
+    var tbody = document.getElementById("driftTbody");
+    tbody.innerHTML = "";
+    r.features.forEach(function (f) {
+      var tr = document.createElement("tr");
+      var tds = [f.feature, f.type, f.statistic.toFixed(4)];
+      tds.forEach(function (v) { var td = document.createElement("td"); td.textContent = v; tr.appendChild(td); });
+      var flagTd = document.createElement("td");
+      flagTd.textContent = f.drifted ? "YES" : "no";
+      flagTd.className = f.drifted ? "flag-yes" : "flag-no";
+      tr.appendChild(flagTd);
+      tbody.appendChild(tr);
+    });
+  }
+
+  document.getElementById("thresholdToggle").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-thr]");
+    if (!btn) return;
+    document.querySelectorAll("#thresholdToggle button").forEach(function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
+    renderConfusionMatrix(btn.dataset.thr);
+    renderThresholdMetrics(btn.dataset.thr);
+  });
+  document.getElementById("driftToggle").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-drift]");
+    if (!btn) return;
+    document.querySelectorAll("#driftToggle button").forEach(function (b) { b.setAttribute("aria-pressed", String(b === btn)); });
+    renderDrift(btn.dataset.drift);
+  });
+
+  // ---- Live data loading ----
+  function showLoadError(err) {
+    var el = document.getElementById("loadStatus");
+    el.className = "load-status error";
+    el.innerHTML =
+      "<strong>Couldn't load reports.</strong> This page fetches JSON from <code>./</code> and <code>./drift/</code>, " +
+      "which browsers block when the file is opened directly (<code>file://</code>). Serve the folder over HTTP instead:" +
+      "<pre>cd PROJECT2\npython -m http.server 8000</pre>" +
+      "then open <code>http://localhost:8000/reports/dashboard.html</code>. Also make sure " +
+      "<code>dvc repro</code> and the two labeled drift runs have been run at least once so these files exist." +
+      "<br><br>Error detail: <code>" + String(err.message || err).replace(/</g, "&lt;") + "</code>";
+  }
+
+  function loadData() {
+    Promise.all([
+      fetch("dashboard_data.json").then(function (r) { if (!r.ok) throw new Error("dashboard_data.json: HTTP " + r.status); return r.json(); }),
+      fetch("drift/drift_clean.json").then(function (r) { if (!r.ok) throw new Error("drift/drift_clean.json: HTTP " + r.status); return r.json(); }),
+      fetch("drift/drift_drifted.json").then(function (r) { if (!r.ok) throw new Error("drift/drift_drifted.json: HTTP " + r.status); return r.json(); })
+    ]).then(function (results) {
+      var data = results[0];
+      METRICS = { roc_auc: data.roc_auc, pr_auc: data.pr_auc, default: data.thresholds.default, tuned: data.thresholds.tuned };
+      ROC_POINTS = data.roc_points;
+      TUNED_OPERATING_POINT = data.tuned_operating_point;
+      DRIFT_REPORTS = { clean: results[1], drifted: results[2] };
+
+      document.getElementById("statRocAuc").textContent = METRICS.roc_auc.toFixed(3);
+      document.getElementById("statPrAuc").textContent = METRICS.pr_auc.toFixed(3);
+      document.getElementById("statRecall").textContent = pct(METRICS.tuned.recall);
+      document.getElementById("statTestSize").textContent = fmtInt(data.n_test);
+      document.getElementById("modelCaption").textContent =
+        "RandomForest, class_weight=balanced · " + fmtInt(data.n_positive) + " actual churners / " +
+        fmtInt(data.n_negative) + " non-churners in the held-out test set";
+      document.getElementById("rocCaption").textContent =
+        "ROC curve (AUC " + METRICS.roc_auc.toFixed(3) + ") · dot marks the tuned operating point";
+      document.getElementById("btnThrDefault").textContent = "Default (" + METRICS.default.threshold.toFixed(2) + ")";
+      document.getElementById("btnThrTuned").textContent = "Tuned (" + METRICS.tuned.threshold.toFixed(2) + ")";
+
+      renderConfusionMatrix("tuned");
+      renderThresholdMetrics("tuned");
+      renderRocChart();
+      renderDrift("clean");
+
+      document.getElementById("loadStatus").style.display = "none";
+      document.getElementById("content").style.display = "block";
+    }).catch(showLoadError);
+  }
+  var fmtInt = function (n) { return Math.round(n).toLocaleString("en-US"); };
+
+  loadData();
+
+  // ---- Live prediction form ----
+  var FIELDS = [
+    { name: "gender", type: "select", options: ["Female", "Male"] },
+    { name: "SeniorCitizen", type: "select", options: [["0", "No"], ["1", "Yes"]], isInt: true },
+    { name: "Partner", type: "select", options: ["Yes", "No"] },
+    { name: "Dependents", type: "select", options: ["Yes", "No"] },
+    { name: "tenure", type: "number", min: 0, step: 1 },
+    { name: "PhoneService", type: "select", options: ["Yes", "No"] },
+    { name: "MultipleLines", type: "select", options: ["No", "Yes", "No phone service"] },
+    { name: "InternetService", type: "select", options: ["DSL", "Fiber optic", "No"] },
+    { name: "OnlineSecurity", type: "select", options: ["No", "Yes", "No internet service"] },
+    { name: "OnlineBackup", type: "select", options: ["No", "Yes", "No internet service"] },
+    { name: "DeviceProtection", type: "select", options: ["No", "Yes", "No internet service"] },
+    { name: "TechSupport", type: "select", options: ["No", "Yes", "No internet service"] },
+    { name: "StreamingTV", type: "select", options: ["No", "Yes", "No internet service"] },
+    { name: "StreamingMovies", type: "select", options: ["No", "Yes", "No internet service"] },
+    { name: "Contract", type: "select", options: ["Month-to-month", "One year", "Two year"] },
+    { name: "PaperlessBilling", type: "select", options: ["Yes", "No"] },
+    { name: "PaymentMethod", type: "select", options: ["Electronic check", "Mailed check", "Bank transfer (automatic)", "Credit card (automatic)"] },
+    { name: "MonthlyCharges", type: "number", min: 0, step: 0.05 },
+    { name: "TotalCharges", type: "number", min: 0, step: 0.05 }
+  ];
+
+  var HIGH_RISK = { gender: "Female", SeniorCitizen: "0", Partner: "Yes", Dependents: "No", tenure: 2, PhoneService: "Yes",
+    MultipleLines: "No", InternetService: "Fiber optic", OnlineSecurity: "No", OnlineBackup: "No", DeviceProtection: "No",
+    TechSupport: "No", StreamingTV: "No", StreamingMovies: "No", Contract: "Month-to-month", PaperlessBilling: "Yes",
+    PaymentMethod: "Electronic check", MonthlyCharges: 85.5, TotalCharges: 171.0 };
+  var LOW_RISK = { gender: "Male", SeniorCitizen: "0", Partner: "Yes", Dependents: "Yes", tenure: 60, PhoneService: "Yes",
+    MultipleLines: "Yes", InternetService: "DSL", OnlineSecurity: "Yes", OnlineBackup: "Yes", DeviceProtection: "Yes",
+    TechSupport: "Yes", StreamingTV: "No", StreamingMovies: "No", Contract: "Two year", PaperlessBilling: "No",
+    PaymentMethod: "Bank transfer (automatic)", MonthlyCharges: 65.0, TotalCharges: 3900.0 };
+
+  var formEl = document.getElementById("predictForm");
+  FIELDS.forEach(function (f) {
+    var wrap = document.createElement("div");
+    wrap.className = "field";
+    var label = document.createElement("label");
+    label.textContent = f.name;
+    label.setAttribute("for", "f_" + f.name);
+    wrap.appendChild(label);
+
+    var input;
+    if (f.type === "select") {
+      input = document.createElement("select");
+      f.options.forEach(function (o) {
+        var val = Array.isArray(o) ? o[0] : o;
+        var text = Array.isArray(o) ? o[1] : o;
+        var opt = document.createElement("option");
+        opt.value = val; opt.textContent = text;
+        input.appendChild(opt);
+      });
+    } else {
+      input = document.createElement("input");
+      input.type = "number";
+      if (f.min != null) input.min = f.min;
+      if (f.step != null) input.step = f.step;
+      input.value = f.name === "tenure" ? 12 : (f.name.indexOf("Charges") >= 0 ? 50 : 0);
+    }
+    input.id = "f_" + f.name;
+    input.name = f.name;
+    wrap.appendChild(input);
+    formEl.appendChild(wrap);
+  });
+
+  function applyPreset(preset) {
+    FIELDS.forEach(function (f) {
+      var input = document.getElementById("f_" + f.name);
+      var v = preset[f.name];
+      input.value = f.isInt ? String(v) : v;
+    });
+  }
+  document.getElementById("fillHighRisk").addEventListener("click", function () { applyPreset(HIGH_RISK); });
+  document.getElementById("fillLowRisk").addEventListener("click", function () { applyPreset(LOW_RISK); });
+  applyPreset(HIGH_RISK);
+
+  function collectPayload() {
+    var payload = {};
+    FIELDS.forEach(function (f) {
+      var input = document.getElementById("f_" + f.name);
+      if (f.type === "select") {
+        payload[f.name] = f.isInt ? parseInt(input.value, 10) : input.value;
+      } else {
+        payload[f.name] = f.name === "tenure" ? parseInt(input.value, 10) : parseFloat(input.value);
+      }
+    });
+    return payload;
+  }
+
+  var API_URL = "http://127.0.0.1:8000/predict";
+  var MODEL_INFO_URL = "http://127.0.0.1:8000/model-info";
+
+  formEl.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var btn = document.getElementById("predictBtn");
+    var errorEl = document.getElementById("predictError");
+    var resultEl = document.getElementById("predictResult");
+    errorEl.classList.remove("visible");
+    btn.disabled = true;
+    btn.textContent = "Predicting…";
+
+    fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(collectPayload())
+    })
+      .then(function (res) {
+        if (!res.ok) return res.text().then(function (t) { throw new Error("HTTP " + res.status + ": " + t); });
+        return res.json();
+      })
+      .then(function (data) {
+        var prob = data.churn_probability;
+        document.getElementById("probValue").textContent = pct(prob);
+        var fill = document.getElementById("meterFill");
+        fill.style.width = (prob * 100).toFixed(1) + "%";
+        fill.style.background = prob >= 0.45 ? "var(--critical)" : prob >= 0.3 ? "var(--warning)" : "var(--good)";
+        var badge = document.getElementById("predBadge");
+        badge.className = "badge " + (data.churn_prediction === "Yes" ? "critical" : "good");
+        badge.textContent = data.churn_prediction === "Yes" ? "Predicted: churn" : "Predicted: retain";
+        resultEl.classList.add("visible");
+
+        return fetch(MODEL_INFO_URL).then(function (r) { return r.ok ? r.json() : null; }).then(function (info) {
+          document.getElementById("modelSourceNote").textContent = info
+            ? "Model source: " + info.model_source + (info.model_version ? " (v" + info.model_version + ")" : "") + " · decision threshold " + info.decision_threshold
+            : "";
+        }).catch(function () {});
+      })
+      .catch(function (err) {
+        errorEl.innerHTML = "Couldn't reach the API. Make sure it's running: <code>uvicorn churn.api.main:app --reload</code>" +
+          " from the <code>PROJECT2</code> folder, then retry. (" + err.message + ")";
+        errorEl.classList.add("visible");
+      })
+      .finally(function () {
+        btn.disabled = false;
+        btn.textContent = "Predict churn";
+      });
+  });
+})();
+</script>
