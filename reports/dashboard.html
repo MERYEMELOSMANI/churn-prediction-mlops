@@ -139,7 +139,7 @@
   <div class="header">
     <h1>Telco Churn — Model &amp; Monitoring Dashboard</h1>
     <p>Evaluation results loaded live from <code>reports/</code>, plus a live form against the FastAPI serving
-      endpoint. From <code>PROJECT2</code> — churn prediction MLOps pipeline.</p>
+      endpoint.</p>
   </div>
 
   <div class="load-status" id="loadStatus">Loading model &amp; drift reports from <code>reports/</code>&hellip;</div>
@@ -195,8 +195,8 @@
   <div class="card">
     <div class="card-head"><h2>Live prediction</h2></div>
     <div class="card-caption">
-      Calls <code>POST http://127.0.0.1:8000/predict</code> on the FastAPI app. Start it first from
-      <code>PROJECT2</code>: <code>uvicorn churn.api.main:app --reload</code>.
+      Calls <code>POST http://127.0.0.1:8000/predict</code> on the FastAPI app. Start it first:
+      <code>uvicorn churn.api.main:app --reload</code>.
     </div>
     <form class="predict-form" id="predictForm"></form>
     <div class="form-actions">
@@ -383,7 +383,7 @@
     el.innerHTML =
       "<strong>Couldn't load reports.</strong> This page fetches JSON from <code>./</code> and <code>./drift/</code>, " +
       "which browsers block when the file is opened directly (<code>file://</code>). Serve the folder over HTTP instead:" +
-      "<pre>cd PROJECT2\npython -m http.server 8000</pre>" +
+      "<pre>python -m http.server 8000</pre>" +
       "then open <code>http://localhost:8000/reports/dashboard.html</code>. Also make sure " +
       "<code>dvc repro</code> and the two labeled drift runs have been run at least once so these files exist." +
       "<br><br>Error detail: <code>" + String(err.message || err).replace(/</g, "&lt;") + "</code>";
@@ -554,7 +554,7 @@
       })
       .catch(function (err) {
         errorEl.innerHTML = "Couldn't reach the API. Make sure it's running: <code>uvicorn churn.api.main:app --reload</code>" +
-          " from the <code>PROJECT2</code> folder, then retry. (" + err.message + ")";
+          ", then retry. (" + err.message + ")";
         errorEl.classList.add("visible");
       })
       .finally(function () {
