@@ -46,6 +46,9 @@ def check_categorical_drift(feature: str, reference_props: dict, current_series:
 
 
 def run_drift_check(reference_stats: dict, current_df: pd.DataFrame, drift_params: dict) -> dict:
+    if current_df.empty:
+        raise ValueError("Cannot check drift against an empty current-data batch (0 rows).")
+
     feature_results = []
 
     for feature in NUMERIC_FEATURES:
@@ -113,7 +116,10 @@ def main() -> None:
     current_df = pd.read_csv(args.input)
 
     drift_params = load_params()["drift"]
-    report = run_drift_check(reference_stats, current_df, drift_params)
+    try:
+        report = run_drift_check(reference_stats, current_df, drift_params)
+    except ValueError as exc:
+        raise SystemExit(f"error: {exc}")
     print_report(report)
 
     output_dir = args.output
