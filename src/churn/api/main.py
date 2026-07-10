@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from typing import Union
 
 import pandas as pd
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from churn.api.logging_utils import log_prediction_input
@@ -62,6 +62,8 @@ def _to_dataframe(items: list[CustomerFeatures]) -> pd.DataFrame:
 @app.post("/predict")
 def predict(payload: Union[CustomerFeatures, list[CustomerFeatures]]):
     items = payload if isinstance(payload, list) else [payload]
+    if not items:
+        raise HTTPException(status_code=422, detail="Prediction batch must contain at least one customer.")
     X = _to_dataframe(items)
     probabilities = _model.predict_proba(X)[:, 1]
 
